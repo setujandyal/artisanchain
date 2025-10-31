@@ -1,0 +1,225 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Multi-tenant SaaS Models
+model Organization {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  description     String?
+  logo            String?
+  primaryColor    String   @default("#059669")
+  secondaryColor  String   @default("#0891b2")
+  domain          String?  @unique
+  email           String
+  phone           String?
+  address         String?
+  plan            Plan     @default(FREE)
+  status          OrgStatus @default(ACTIVE)
+  maxUsers        Int      @default(5)
+  maxProducts     Int      @default(50)
+  settings        Json?    // Store custom settings
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  users           User[]
+  artisans        Artisan[]
+  products        Product[]
+  supplyChainNodes SupplyChainNode[]
+  subscriptions   Subscription[]
+  invitations     Invitation[]
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String
+  firstName     String
+  lastName      String
+  phone         String?
+  avatar        String?
+  role          UserRole @default(MEMBER)
+  status        UserStatus @default(ACTIVE)
+  lastLoginAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitationsSent Invitation[] @relation("Invitations")
+  
+  // Unique constraint for organization-scoped users
+  @@unique([organizationId, email])
+}
+
+model Artisan {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  region      String
+  specialty   String
+  verified    Boolean  @default(false)
+  code        String   @unique // Artisan verification code
+  bio         String?
+  avatar      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  products       Product[]
+}
+
+model Product {
+  id              String   @id @default(cuid())
+  productId       String   @unique
+  name            String
+  description     String
+  category        String
+  materials       String
+  price           Float
+  images          String
+  currentOwner    String
+  currentLocation String
+  status          String   @default("manufactured")
+  qrCode          String?
+  weight          Float?
+  dimensions      String?
+  tags            String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  artisanId       String
+  artisan         Artisan  @relation(fields: [artisanId], references: [id])
+  transactions    Transaction[]
+}
+
+model Transaction {
+  id              String   @id @default(cuid())
+  productId       String
+  from            String
+  to              String
+  location        String
+  timestamp       DateTime @default(now())
+  blockHash       String
+  transactionHash String
+  notes           String?
+  temperature     Float?
+  humidity        Float?
+  gpsCoordinates  String?
+  
+  // Relations
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model SupplyChainNode {
+  id          String   @id @default(cuid())
+  name        String
+  type        String // manufacturer, dealer, wholesaler, retailer
+  location    String
+  contact     String?
+  email       String?
+  phone       String?
+  verified    Boolean  @default(false)
+  code        String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id            String   @id @default(cuid())
+  plan          Plan
+  status        SubStatus @default(ACTIVE)
+  startDate     DateTime @default(now())
+  endDate       DateTime
+  amount        Float
+  currency      String   @default("USD")
+  paymentMethod String?
+  paymentId     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model Invitation {
+  id            String   @id @default(cuid())
+  email         String
+  role          UserRole @default(MEMBER)
+  token         String   @unique
+  status        InvStatus @default(PENDING)
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  
+  // Relations
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedById    String?
+  invitedBy      User?    @relation("Invitations", fields: [invitedById], references: [id])
+}
+
+// Enums
+enum Plan {
+  FREE
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  MEMBER
+  VIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum OrgStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  TRIAL
+}
+
+enum SubStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  TRIAL
+}
+
+enum InvStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}

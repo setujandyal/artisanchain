@@ -1,0 +1,13 @@
+tkinter
+sqlite3
+hashlib
+datetime
+uuid
+qrcode
+pillow
+matplotlib
+seaborn
+customtkinter
+tkintermapview
+tkinter-tooltip
+ttkthemes
